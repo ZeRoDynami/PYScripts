@@ -1,33 +1,63 @@
-# PYScripts
-# these are some of my experimented scripts
-# Youtube Ad Skipper
- Python is the programming language that was utilized to make this app. It automatically chooses the "skip ad" option on YouTube ads. It does this by utilizing the opencv package's Template Matching functionality. It retrieves templates for the skip ad button for various screen sizes and zoom levels in order to be platform agnostic. It works well on a wide range of PCs with different resolutions.
-# Basic firewall script
-This script creates a basic firewall that listens on a specified port (firewall_port) and blocks incoming connections on ports not listed in the allowed_ports set. This is just a starting point, and you may need to adapt it to your specific needs.
-# DDos Detector
-Detecting Distributed Denial of Service (DDoS) attacks is a complex task that typically involves monitoring network traffic patterns, identifying anomalies, and implementing various mitigation strategies. Below is a simplified Python script that demonstrates a basic approach to detecting a sudden increase in incoming network requests, which could indicate a potential DDoS attack.
-# Miscellaneous
- lmproof: This library is used for **proofreading.**
-Installation: pip install lmproof <br> 
-tabula: This library is used for reading **PDF files and converting them to CSV**.
-Installation: pip install tabula-py <br> 
-PIL (Pillow): This library is used for **working with images**.
-Installation: pip install Pillow <br> 
-pytube: This library is used for **downloading YouTube videos**.
-Installation: pip install pytube <br> 
-pygame: This library is used for **playing audio (text-to-speech functionality)**.
-Installation: pip install pygame <br> 
-gtts: This library is used for **text-to-speech functionality**.
-Installation: pip install gtts <br> 
-img2pdf: This library is used for **converting images to PDF**.
-Installation: pip install img2pdf <br> 
-fpdf: This library is used for **creating PDFs**.
-Installation: pip install fpdf <br> 
-difflib: This library is part of the **standard library and is used for comparing sequences**.
-No additional installation is required. <br> 
-tkinter: This library is used for **file dialogs**.
-Included with Python, no additional installation required. <br> 
-contextlib: This library is part of the standard library and is used for context management.
-No additional installation is required.
-urllib (for Python 2) or urllib.request (for Python 3): These libraries are used for making HTTP requests.
+# Python Learning Scripts
 
+Small Python experiments for desktop automation, text/PDF/image utilities, and
+basic network monitoring. These are learning examples—not production
+security, scraping, or data-processing tools.
+
+## Projects
+
+| File | Purpose | Important limits |
+| --- | --- | --- |
+| [`adskipper.py`](adskipper.py) | Local screen-template matching for clicking a visible skip control | Requires desktop capture/click permissions; templates may not match current UI |
+| [`ddos.py`](ddos.py) | Local TCP connection-rate demonstration | Not a DDoS detector or mitigation system; defaults to loopback |
+| [`firewall.py`](firewall.py) | TCP client-IP allowlist demonstration | Application-layer demo only; does not configure a host or cloud firewall |
+| [`mi.py`](mi.py) | Interactive collection of proofreading, PDF, image, audio, and URL utilities | Optional third-party packages and online services are required |
+
+## Python setup
+
+Use Python 3.10 or newer in a virtual environment. `requirements.txt` pins the
+current dependencies for the screen automation example. Install it in an
+isolated environment, not into a system Python, and review the permissions
+requested by your operating system:
+
+```bash
+python -m venv .venv
+# Activate .venv for your shell, then:
+python -m pip install --upgrade pip
+python -m pip install -r requirements.txt
+```
+
+`mi.py` uses optional packages depending on the selected menu action, including
+`lmproof`, `tabula-py`, `Pillow`, `pytube`, `pygame`, `gTTS`, `img2pdf`, and an
+FPDF-compatible package. Java may also be needed by `tabula-py`. Install only
+the packages for features you intend to use, from trusted package sources,
+after reviewing their current compatibility and security advisories.
+
+## Run
+
+```bash
+python adskipper.py --help
+python ddos.py --help
+python firewall.py --help
+python mi.py
+```
+
+The TCP demonstrations bind to `127.0.0.1` by default. Keep them local unless
+you understand and intentionally configure the network exposure. The monitor
+only counts accepted connections in a time window; real DDoS defense requires
+upstream capacity, network telemetry, and provider or network-layer
+mitigations. The allowlist demo filters client IPs in one application and is
+not a substitute for Windows Firewall, `nftables`, cloud security groups, or
+another operating-system/network control.
+
+## Privacy and acceptable use
+
+- `adskipper.py` captures the local screen and can click. Keep PyAutoGUI's
+  fail-safe enabled and stop it by moving the pointer to the upper-left corner.
+- URL shortening sends the supplied URL to TinyURL; do not submit private or
+  sensitive URLs.
+- Text-to-speech and video utilities contact external services. Use them only
+  with content you are authorized to process and consistent with the service's
+  terms.
+- The similarity checker is a simple text heuristic, not a plagiarism
+  determination.

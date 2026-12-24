@@ -1,35 +1,80 @@
+"""Demonstrate an application-level TCP client IP allowlist on loopback."""
+
+from __future__ import annotations
+
+import argparse
+import ipaddress
 import socket
-import threading
+import socketserver
 
-class SimpleFirewall:
-    def __init__(self):
-        self.allowed_ports = {80, 443}  # Specify the ports you want to allow
 
-    def start_firewall(self, port):
-        firewall_thread = threading.Thread(target=self._firewall, args=(port,))
-        firewall_thread.start()
+class AllowlistHandler(socketserver.BaseRequestHandler):
+    def handle(self) -> None:
+        client_ip = self.client_address[0]
+        if client_ip not in self.server.allowed_ips:
+            print(f"Rejected client IP {client_ip}")
+            return
 
-    def _firewall(self, port):
-        firewall_socket = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-        firewall_socket.bind(("0.0.0.0", port))
-        firewall_socket.listen(5)
+        print(f"Accepted client IP {client_ip}")
+        self.request.sendall(b"Application allowlist demo.\n")
 
-        print(f"Firewall started on port {port}")
 
-        while True:
-            client_socket, addr = firewall_socket.accept()
-            client_ip, client_port = addr
+class AllowlistServer(socketserver.TCPServer):
+    allow_reuse_address = True
 
-            if client_port not in self.allowed_ports:
-                print(f"Blocked connection from {client_ip}:{client_port}")
-                client_socket.close()
-            else:
-                print(f"Allowed connection from {client_ip}:{client_port}")
-                client_socket.send(b"Connection allowed.")
-                client_socket.close()
+    def __init__(
+        self,
+        address: tuple[str, int],
+        allowed_ips: set[str],
+        address_family: int,
+    ):
+        self.allowed_ips = allowed_ips
+        self.address_family = address_family
+        super().__init__(address, AllowlistHandler)
+
+
+def parse_args() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--host", default="127.0.0.1")
+    parser.add_argument("--port", type=int, default=8888)
+    parser.add_argument(
+        "--allow-ip",
+        action="append",
+        default=None,
+        help="allowed client IP; may be supplied more than once",
+    )
+    args = parser.parse_args()
+    if not 1 <= args.port <= 65535:
+        parser.error("--port must be between 1 and 65535")
+    try:
+        args.allowed_ips = {
+            str(ipaddress.ip_address(value))
+            for value in (args.allow_ip or ["127.0.0.1"])
+        }
+    except ValueError as error:
+        parser.error(str(error))
+    addresses = socket.getaddrinfo(
+        args.host, args.port, type=socket.SOCK_STREAM
+    )
+    args.address_family, _, _, _, address = addresses[0]
+    args.bind_address = address
+    return args
+
+
+def main() -> None:
+    args = parse_args()
+    print(
+        f"Application allowlist demo listening on {args.host}:{args.port}; "
+        f"allowed clients: {', '.join(sorted(args.allowed_ips))}. "
+        "Press Ctrl-C to stop."
+    )
+    with AllowlistServer(
+        args.bind_address,
+        args.allowed_ips,
+        args.address_family,
+    ) as server:
+        server.serve_forever()
+
 
 if __name__ == "__main__":
-    firewall = SimpleFirewall()
-    firewall_port = 8888  # Choose a port for the firewall
-
-    firewall.start_firewall(firewall_port)
+    main()
