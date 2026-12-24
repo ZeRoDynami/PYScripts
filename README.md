@@ -15,12 +15,17 @@ security, scraping, or data-processing tools.
 
 ## Python setup
 
-Use Python 3.10 or newer in a virtual environment. The checked-in
-`requirements.txt` contains old, pinned build-era packages and is not a
-maintained lock file. Do not install it blindly into a system Python. For the
-screen automation example, install the currently supported `numpy`,
-`opencv-python`, and `pyautogui` releases into an isolated environment, then
-review the permissions requested by your operating system.
+Use Python 3.10 or newer in a virtual environment. `requirements.txt` pins the
+current dependencies for the screen automation example. Install it in an
+isolated environment, not into a system Python, and review the permissions
+requested by your operating system:
+
+```bash
+python -m venv .venv
+# Activate .venv for your shell, then:
+python -m pip install --upgrade pip
+python -m pip install -r requirements.txt
+```
 
 `mi.py` uses optional packages depending on the selected menu action, including
 `lmproof`, `tabula-py`, `Pillow`, `pytube`, `pygame`, `gTTS`, `img2pdf`, and an
