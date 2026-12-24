@@ -1,69 +1,98 @@
-import cv2
-import numpy as np
-import pyautogui
+"""Click visible screen templates from a local desktop automation script."""
+
+from __future__ import annotations
+
+import argparse
 import time
-# lopping over the template matching
+from pathlib import Path
+from typing import Any
 
-# reading the templates
-template3 = cv2.imread('t1.png', 0)
-template4 = cv2.imread('t2.png', 0)
-template5 = cv2.imread('t3.png', 0)
-template6 = cv2.imread('t4.png', 0)
 
-# setting the threshold for confidence in template matching
-threshold = 0.7
+def parse_args() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--template-dir",
+        type=Path,
+        default=Path(__file__).resolve().parent,
+        help="directory containing t1.png through t4.png",
+    )
+    parser.add_argument(
+        "--threshold",
+        type=float,
+        default=0.85,
+        help="minimum normalized template-match score (0 through 1)",
+    )
+    parser.add_argument(
+        "--interval",
+        type=float,
+        default=1.0,
+        help="seconds between screen checks",
+    )
+    args = parser.parse_args()
+    if not 0 <= args.threshold <= 1:
+        parser.error("--threshold must be between 0 and 1")
+    if args.interval <= 0:
+        parser.error("--interval must be greater than 0")
+    return args
 
-# alert box for stopping criteria
-pyautogui.alert(text = 'Keep the mouse pointer on the top left corner of screen to stop the program', title= 'Stopping Criteria')
 
-# continuous loop to check for youtube ad
-while True:
-    time.sleep(1)
-    im1 = pyautogui.screenshot()
-    im1 = np.asarray(im1.convert(mode = 'L'))
-#     im1.save('im1.png')
-#     im1 = cv2.imread('im1.png', 0)
-        
-# checking for template 1   
-    res = cv2.matchTemplate(im1, t1, cv2.TM_CCOEFF_NORMED)
-    loc = np.where(res >= threshold)
-    
-# checking if template is matched
-    if loc[0].size != 0:
-# clicking on the first match
-        pyautogui.click(list(zip(*loc[::-1]))[0])
-        continue # continue loop from start without further execution of the loop
-        
-# checking for template 2       
-    res = cv2.matchTemplate(im1, t2, cv2.TM_CCOEFF_NORMED)
-    loc = np.where(res >= threshold)
-    
-# checking if template is matched
-    if loc[0].size != 0:
-# clicking on the first match
-        pyautogui.click(list(zip(*loc[::-1]))[0])
-        continue # continue loop from start without further execution of the loop
-        
-# checking for template 3        
-    res = cv2.matchTemplate(im1, t3, cv2.TM_CCOEFF_NORMED)
-    loc = np.where(res >= threshold)
-    
-# checking if template is matched
-    if loc[0].size != 0:
-# clicking on the first match
-        pyautogui.click(list(zip(*loc[::-1]))[0])
-        continue # continue loop from start without further execution of the loop    
-    
-# checking for template 4        
-    res = cv2.matchTemplate(im1, t4, cv2.TM_CCOEFF_NORMED)
-    loc = np.where(res >= threshold)
-    
-# checking if template is matched
-    if loc[0].size != 0:
-# clicking on the first match
-        pyautogui.click(list(zip(*loc[::-1]))[0])
-    
-#     Stopping criteria
-    if pyautogui.position() == (0,0):
-    	pyautogui.alert(text = 'Adskipper is Closed', title = 'Adskipper Closed')
-    	break
+def load_templates(template_dir: Path) -> list[tuple[str, Any]]:
+    import cv2
+
+    templates = []
+    for name in ("t1.png", "t2.png", "t3.png", "t4.png"):
+        path = template_dir / name
+        image = cv2.imread(str(path), cv2.IMREAD_GRAYSCALE)
+        if image is None:
+            raise FileNotFoundError(f"Could not load template image: {path}")
+        templates.append((name, image))
+    return templates
+
+
+def find_match(
+    screen: Any,
+    templates: list[tuple[str, Any]],
+    threshold: float,
+) -> tuple[str, int, int, float] | None:
+    import cv2
+
+    best_match = None
+    screen_height, screen_width = screen.shape
+
+    for name, template in templates:
+        template_height, template_width = template.shape
+        if template_height > screen_height or template_width > screen_width:
+            continue
+
+        result = cv2.matchTemplate(screen, template, cv2.TM_CCOEFF_NORMED)
+        _, score, _, location = cv2.minMaxLoc(result)
+        if score >= threshold and (best_match is None or score > best_match[3]):
+            center_x = location[0] + template_width // 2
+            center_y = location[1] + template_height // 2
+            best_match = (name, center_x, center_y, score)
+
+    return best_match
+
+
+def main() -> None:
+    args = parse_args()
+    import numpy as np
+    import pyautogui
+
+    templates = load_templates(args.template_dir)
+    pyautogui.FAILSAFE = True
+
+    print("Watching the screen. Move the pointer to the upper-left corner to stop.")
+    while True:
+        time.sleep(args.interval)
+        screenshot = pyautogui.screenshot().convert("L")
+        screen = np.asarray(screenshot)
+        match = find_match(screen, templates, args.threshold)
+        if match is not None:
+            name, x, y, score = match
+            print(f"Matched {name} ({score:.3f}); clicking its center.")
+            pyautogui.click(x, y)
+
+
+if __name__ == "__main__":
+    main()

@@ -1,48 +1,61 @@
+"""Demonstrate a rolling TCP connection-rate counter on a local test port."""
+
+from __future__ import annotations
+
+import argparse
 import socket
-import threading
+import time
+from collections import deque
 
-class DDoSDetector:
-    def __init__(self, listen_port=8888, threshold=5):
-        # Initialize the DDoSDetector with default values
-        self.listen_port = listen_port  # Listening port for the server
-        self.threshold = threshold  # Connection count threshold for potential DDoS
-        self.connection_count = 0  # Counter for incoming connections
 
-    def start_server(self):
-        # Create a server socket, bind it to the specified port, and start listening
-        server_socket = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-        server_socket.bind(("0.0.0.0", self.listen_port))
-        server_socket.listen(5)
+def parse_args() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--host", default="127.0.0.1")
+    parser.add_argument("--port", type=int, default=8888)
+    parser.add_argument("--threshold", type=int, default=5)
+    parser.add_argument("--window", type=float, default=10.0)
+    args = parser.parse_args()
+    if not 1 <= args.port <= 65535:
+        parser.error("--port must be between 1 and 65535")
+    if args.threshold < 1:
+        parser.error("--threshold must be at least 1")
+    if args.window <= 0:
+        parser.error("--window must be greater than 0")
+    return args
 
-        print(f"DDoS Detector started on port {self.listen_port}")
+
+def main() -> None:
+    args = parse_args()
+    arrivals: deque[float] = deque()
+    print(
+        f"Local rate demo listening on {args.host}:{args.port}; "
+        f"threshold={args.threshold} connections/{args.window:g}s. "
+        "Press Ctrl-C to stop."
+    )
+
+    addresses = socket.getaddrinfo(
+        args.host, args.port, type=socket.SOCK_STREAM
+    )
+    family, socket_type, protocol, _, address = addresses[0]
+    with socket.socket(family, socket_type, protocol) as server:
+        server.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        server.bind(address)
+        server.listen(5)
 
         while True:
-            # Accept incoming connections and handle each one in a separate thread
-            client_socket, addr = server_socket.accept()
-            threading.Thread(target=self.handle_client, args=(client_socket, addr)).start()
+            client, address = server.accept()
+            with client:
+                now = time.monotonic()
+                arrivals.append(now)
+                while arrivals and now - arrivals[0] > args.window:
+                    arrivals.popleft()
 
-    def handle_client(self, client_socket, addr):
-        # Process each incoming connection
-        self.connection_count += 1  # Increment connection count
-        print(f"Connection from {addr}. Total connections: {self.connection_count}")
+                rate = len(arrivals)
+                print(f"Accepted {address[0]}:{address[1]}; {rate} in current window")
+                if rate >= args.threshold:
+                    print("Rate threshold reached; this demo does not block or mitigate traffic.")
+                client.sendall(b"Local connection-rate demo.\n")
 
-        # Check if the connection count exceeds the threshold
-        if self.connection_count > self.threshold:
-            print(f"Potential DDoS attack detected! Connection count: {self.connection_count}")
-            # Add your DDoS mitigation logic here (e.g., logging, blocking, etc.)
-
-        # Send a simple acknowledgment message to the client
-        client_socket.send(b"Connection accepted.")
-        client_socket.close()
-
-    def run_detector(self):
-        # Start the DDoS detector in a separate thread
-        server_thread = threading.Thread(target=self.start_server)
-        server_thread.start()
 
 if __name__ == "__main__":
-    # Create an instance of DDoSDetector with custom settings
-    ddos_detector = DDoSDetector(listen_port=8888, threshold=5)
-    
-    # Run the DDoS detector
-    ddos_detector.run_detector()
+    main()
